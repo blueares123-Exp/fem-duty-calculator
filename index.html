@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FEM Duty Calculator</title>
+<meta name="description" content="Offline FEM 9.511 crane mechanism duty calculator (1Bm, 1Am, 2m, 3m, 4m, 5m).">
+<meta name="theme-color" content="#0b2a5b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FEM Duty">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff; --ink:#0f1b2d; --muted:#5b6778; --line:#dde3ec; --soft:#f5f7fb;
+    --brand:#0b2a5b; --brand2:#163d7a; --accent:#f5b800;
+    --input:#fffbe8; --inputline:#e3c75a;
+    --hiK:#fff1a8; --hiCell:#c9ecce; --hiCellInk:#0d5c1c;
+    --c0:#1f8a3a; --c1:#1a56c4; --c2:#d96a00; --c3:#c62828; --c4:#6b2bd1;
+    --err:#b3261e; --warnbg:#fff4e0; --warnline:#f0b35a;
+    --radius:16px; --shadow:0 1px 2px rgba(15,27,45,.06),0 6px 20px rgba(15,27,45,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1119; --card:#141c28; --ink:#e7edf6; --muted:#9aa7b8; --line:#273345; --soft:#1a2433;
+      --input:#262210; --inputline:#6b5a16;
+      --hiK:#4a4110; --hiCell:#1d4a27; --hiCellInk:#bdf0c6;
+      --c0:#5cc879; --c1:#78a6ff; --c2:#ffa24c; --c3:#ff7070; --c4:#b48cff;
+      --err:#ff8a80; --warnbg:#33260f; --warnline:#8a6020; --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);
+       padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+  button{font:inherit;cursor:pointer}
+
+  /* Header: gantry girder with a hazard stripe */
+  header{position:relative;color:#fff;background:
+      radial-gradient(1200px 300px at 85% -80px, rgba(245,184,0,.22), transparent 60%),
+      linear-gradient(160deg,#0b2a5b 0%,#0a2148 60%,#081a39 100%);
+    padding:calc(14px + env(safe-area-inset-top)) 18px 22px;overflow:hidden}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;
+    background:repeating-linear-gradient(-45deg,#f5b800 0 14px,#1b1400 14px 28px)}
+  header svg.girder{position:absolute;right:-10px;top:0;height:100%;width:520px;opacity:.18;pointer-events:none}
+  .hwrap{position:relative;max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .hwrap img{width:40px;height:40px;border-radius:10px;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+  header h1{font-size:1.25rem;margin:0;letter-spacing:.01em}
+  header .sub{font-size:.8rem;opacity:.8}
+  .spacer{flex:1}
+  .pill{font-size:.75rem;border-radius:999px;padding:4px 10px;border:1px solid rgba(255,255,255,.35);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+  .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#5cdb7a}
+  .pill.off{background:#f5b800;color:#1b1400;border-color:#f5b800}
+  .pill.off::before{background:#1b1400}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:44px}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:#f5b800;border-color:#f5b800;color:#1b1400;font-weight:700}
+  header .btn{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.06);color:#fff;min-height:36px;padding:6px 12px}
+
+  main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+  main > *{min-width:0}
+  @media (min-width:880px){ main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start} .wide{grid-column:1 / -1} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .card h2{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .card h2::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--accent)}
+  .sec{margin-top:18px}
+
+  .field{display:grid;grid-template-columns:minmax(0,1fr) 130px 92px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .field:last-of-type{border-bottom:0}
+  .field label{font-weight:500}
+  .field .unit{color:var(--muted);font-size:.85rem}
+  input[type=number]{width:100%;font:inherit;font-variant-numeric:tabular-nums;text-align:right;padding:9px 10px;border-radius:10px;
+       border:1.5px solid var(--inputline);background:var(--input);color:var(--ink);min-height:44px;-moz-appearance:textfield}
+  input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]:focus{outline:2px solid var(--brand2);outline-offset:1px}
+  @media (prefers-color-scheme: dark){ input[type=number]:focus{outline-color:#9fc1ff} }
+  input.bad{border-color:var(--err);background:color-mix(in srgb,var(--err) 10%,var(--input))}
+  .hint{font-size:.82rem;color:var(--muted);margin:-4px 0 8px}
+  .err{color:var(--err);font-size:.85rem;min-height:1.2em;margin-top:6px}
+  .actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+
+  .lrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px 44px;gap:8px;align-items:center;padding:4px 0}
+  .lhead{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .lhead span{text-align:right}
+  .lrow .num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem}
+  .ltotal{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+  .ltotal .num{font-weight:700;color:var(--ink);font-size:1rem}
+  .ltotal .num::before{content:"Total ";font-weight:500;color:var(--muted);font-size:.85rem}
+  .ltotal .num.bad{color:var(--err)}
+  .del{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:10px;min-height:44px;font-size:1.2rem;line-height:1}
+  .del:hover:not(:disabled){color:var(--err);border-color:var(--err)}
+  .del:disabled{opacity:.3;cursor:default}
+
+  /* Results */
+  .duty{display:flex;align-items:center;gap:18px;padding:16px;border-radius:14px;border:2px solid var(--line);margin-bottom:12px;
+        background:linear-gradient(135deg,color-mix(in srgb,var(--sc,var(--line)) 12%,transparent),transparent 60%)}
+  .duty .big{font-size:3.4rem;font-weight:800;line-height:1;min-width:2.4em;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .duty .lbl{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .duty .spec{font-weight:800;font-size:1.05rem}
+  .duty .iso{font-size:.85rem;color:var(--muted)}
+  .msg{font-size:1rem;font-weight:700;color:var(--muted);line-height:1.3;display:block;text-align:left;letter-spacing:0}
+  .duty.hasmsg .big{flex:1;min-width:0}
+  .duty.hasmsg .side{display:none}
+  .msg.error{color:var(--err)}
+  .scale{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0 0 14px}
+  .scale div{text-align:center;font-size:.78rem;font-weight:700;padding:6px 0;border-radius:8px;background:var(--soft);color:var(--muted);border:1px solid var(--line);transition:all .2s}
+  .scale div.on{background:var(--sc);color:#fff;border-color:var(--sc);transform:translateY(-2px);box-shadow:0 4px 10px color-mix(in srgb,var(--sc) 35%,transparent)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft)}
+  .stat .lbl{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .stat .val{font-size:1.55rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .stat .val small{font-size:.8rem;font-weight:500;color:var(--muted)}
+  .formula{font-size:.8rem;color:var(--muted);margin-top:2px;word-break:break-word}
+  .warn{background:var(--warnbg);border:1px solid var(--warnline);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:10px;white-space:pre-line}
+  .chartbox{margin-top:14px}
+  .chartbox .lbl{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+  #spectrumChart{width:100%;height:auto;display:block}
+  #spectrumChart text{font:11px system-ui,sans-serif;fill:var(--muted)}
+
+  /* Reference table */
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
+  table{border-collapse:collapse;width:100%;min-width:620px;font-variant-numeric:tabular-nums}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:center;font-size:.9rem}
+  th{background:var(--soft);font-weight:700}
+  td.name{text-align:left;font-weight:800;white-space:nowrap}
+  td.name,thead th:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--line)}
+  thead th:first-child{background:var(--soft)}
+  td.k{white-space:nowrap}
+  td.k.hit{background:var(--hiK);font-weight:700}
+  td.hit{background:var(--hiCell);color:var(--hiCellInk);font-weight:800;box-shadow:inset 0 0 0 2px var(--hiCellInk)}
+  td.na{color:var(--muted);font-size:.8rem}
+  th.hit{background:var(--hiCell);color:var(--hiCellInk)}
+  .s0{color:var(--c0)} .s1{color:var(--c1)} .s2{color:var(--c2)} .s3{color:var(--c3)}
+  .note{font-size:.8rem;color:var(--muted);margin-top:8px}
+  details summary{cursor:pointer;font-weight:600;padding:8px 0 0}
+  .ref img{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);margin-top:10px;background:#fff}
+  footer{max-width:1100px;margin:0 auto;padding:4px 16px 28px;color:var(--muted);font-size:.78rem}
+  .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0b2a5b;color:#fff;
+         border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:9;font-size:.9rem;max-width:calc(100% - 24px)}
+  .toast .btn{min-height:34px;padding:4px 12px}
+  .hidden{display:none !important}
+  @media (max-width:520px){
+    .field{grid-template-columns:minmax(0,1fr) 120px;row-gap:0}
+    .field .unit{grid-column:2;text-align:right;font-size:.78rem}
+    .duty{gap:12px;padding:12px}
+    .duty .big{font-size:2.6rem}
+    .stat .val{font-size:1.3rem}
+    .lrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 52px 44px}
+  }
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+  @media print{
+    header{background:#0b2a5b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    header .btn,.actions,#addRow,.del,#installHint,.toast,details{display:none !important}
+    body{background:#fff} .card{break-inside:avoid;box-shadow:none}
+    main{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<header>
+  <svg class="girder" viewBox="0 0 520 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <g fill="none" stroke="#fff" stroke-width="3">
+      <path d="M0 22H520M0 52H520"/>
+      <path d="M0 52L30 22L60 52L90 22L120 52L150 22L180 52L210 22L240 52L270 22L300 52L330 22L360 52L390 22L420 52L450 22L480 52L510 22"/>
+      <rect x="300" y="52" width="56" height="16" rx="3"/>
+      <path d="M328 68V96"/>
+      <path d="M321 96h14l-2 6a8 8 0 1 1-10 6"/>
+    </g>
+  </svg>
+  <div class="hwrap">
+    <img src="icons/icon-192.png" alt="">
+    <div>
+      <h1>FEM Duty Calculator</h1>
+      <div class="sub">Hoist mechanism classification to FEM 9.511 · 1Bm – 5m</div>
+    </div>
+    <div class="spacer"></div>
+    <span id="net" class="pill">Online</span>
+    <button id="installBtn" class="btn hidden" type="button">Install app</button>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="hIn">
+    <h2 id="hIn">Operating inputs</h2>
+    <div class="field"><label for="H">Mean lifting height</label><input id="H" type="number" inputmode="decimal" min="0" step="any"><span class="unit">m</span></div>
+    <div class="field"><label for="N">Load cycles per hour</label><input id="N" type="number" inputmode="decimal" min="0" step="any"><span class="unit">cycles/hour</span></div>
+    <div class="field"><label for="T">Working time per day</label><input id="T" type="number" inputmode="decimal" min="0" step="any"><span class="unit">hours/day</span></div>
+    <div class="field"><label for="v">Lifting speed</label><input id="v" type="number" inputmode="decimal" min="0" step="any"><span class="unit">m/min</span></div>
+    <div class="field"><label for="swl">Crane SWL</label><input id="swl" type="number" inputmode="decimal" min="0" step="any"><span class="unit">tonnes</span></div>
+
+    <h2 class="sec">Load spectrum</h2>
+    <div class="hint">Enter each load lifted and the share of operating time at that load. Include hook-only (no-load) time as a 0&nbsp;t row. The shares must add up to 100&nbsp;%.</div>
+    <div class="loads" role="group" aria-label="Load spectrum">
+      <div class="lrow lhead"><span>Load (t)</span><span>% of time</span><span>% SWL</span><span></span></div>
+      <div id="loadRows"></div>
+      <div class="ltotal"><button id="addRow" class="btn" type="button">+ Add load</button><span id="tTotal" class="num" aria-live="polite">0 %</span></div>
+    </div>
+
+    <div id="inErr" class="err" role="alert"></div>
+    <div class="actions">
+      <button id="example" class="btn" type="button">Load example</button>
+      <button id="clear" class="btn" type="button">Clear</button>
+      <button id="copy" class="btn" type="button">Copy result</button>
+      <button id="print" class="btn" type="button">Print / PDF</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="hOut">
+    <h2 id="hOut">Result</h2>
+    <div id="dutyBox" class="duty" aria-live="polite">
+      <div id="duty" class="big">—</div>
+      <div class="side">
+        <div class="lbl">Suitable FEM duty</div>
+        <div id="spec" class="spec">—</div>
+        <div id="iso" class="iso"></div>
+      </div>
+    </div>
+    <div id="scale" class="scale" aria-hidden="true"></div>
+    <div class="stats">
+      <div class="stat">
+        <div class="lbl">Mean operating time t<sub>m</sub></div>
+        <div class="val"><span id="tm">—</span> <small>h/day</small></div>
+        <div id="tmF" class="formula">t<sub>m</sub> = 2·H·N·T / (60·v)</div>
+      </div>
+      <div class="stat">
+        <div class="lbl">Load spectrum factor K</div>
+        <div class="val"><span id="k">—</span></div>
+        <div id="kF" class="formula">K = ∛(Σ β³·t), β = load / SWL</div>
+      </div>
+    </div>
+    <div id="warn" class="warn hidden"></div>
+    <div class="chartbox">
+      <div class="lbl">Your load spectrum (% of SWL vs % of operating time)</div>
+      <svg id="spectrumChart" viewBox="0 0 360 150" role="img" aria-label="Load spectrum chart"></svg>
+    </div>
+  </section>
+
+  <section class="card wide" aria-labelledby="hRef">
+    <h2 id="hRef">FEM 9.511 reference</h2>
+    <div class="tablewrap">
+      <table id="ref">
+        <thead><tr><th>Load spectrum</th><th>K range</th><th data-c="0">1Bm</th><th data-c="1">1Am</th><th data-c="2">2m</th><th data-c="3">3m</th><th data-c="4">4m</th><th data-c="5">5m</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="note">t<sub>m</sub> ranges in hours/day. Yellow = matching K range · Green = matching t<sub>m</sub> range and FEM duty.
+      FEM 9.511 ends at 5m: a heavy spectrum at 16 h/day or more, or a very heavy spectrum at 8 h/day or more, is beyond the table.</div>
+    <details class="ref">
+      <summary>Crane duty classes: load spectrum chart</summary>
+      <img src="fem-reference.jpg" alt="Crane duty classes and load spectrum reference chart" loading="lazy" width="1249" height="940">
+    </details>
+  </section>
+</main>
+
+<footer>
+  <div id="installHint"></div>
+  t<sub>m</sub> = 2·H·N·T/(60·v); K = ∛(Σ β³·t) per FEM 9.511, without the dead-load term. Works offline once installed. Your inputs are kept on this device only.
+</footer>
+
+<div id="toast" class="toast hidden" role="status"><span id="toastMsg"></span><button id="toastBtn" class="btn primary hidden" type="button">Reload</button></div>
+
+<script src="fem.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var ids = ['H','N','T','v','swl'];
+  var KEY = 'fem-duty-inputs-v2';
+  // The sheet's example: K = 0.80 (8 t on a 10 t crane for the whole operating time) gives Heavy, 2m.
+  var EXAMPLE = {H:'4', N:'5', T:'10', v:'4', swl:'10', loads:[{load:'8', time:'100'}]};
+  var COLORS = ['--c0','--c1','--c2','--c3'];
+
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+  // Reference table.
+  var LABELS = [['tm < 2','2–4','4–8','8–16','≥ 16','—'],
+                ['tm < 1','1–2','2–4','4–8','8–16','≥ 16'],
+                ['tm < 0.5','0.5–1','1–2','2–4','4–8','8–16'],
+                ['tm < 0.25','0.25–0.5','0.5–1','1–2','2–4','4–8']];
+  var tb = document.querySelector('#ref tbody');
+  FEM.SPECTRA.forEach(function(name, s){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td class="name s'+s+'">'+name+'</td><td class="k" data-s="'+s+'">'+FEM.K_RANGES[s]+'</td>' +
+      LABELS[s].map(function(t,c){ return '<td data-s="'+s+'" data-c="'+c+'"'+(t==='—'?' class="na"':'')+'>'+t+'</td>'; }).join('');
+    tb.appendChild(tr);
+  });
+  $('scale').innerHTML = FEM.CLASSES.map(function(c){ return '<div>'+c+'</div>'; }).join('');
+
+  // Load rows.
+  function addRow(load, time, focus){
+    var row = document.createElement('div');
+    row.className = 'lrow';
+    row.innerHTML = '<input type="number" class="ld" inputmode="decimal" min="0" step="any" aria-label="Load in tonnes">' +
+      '<input type="number" class="tt" inputmode="decimal" min="0" max="100" step="any" aria-label="Percent of operating time">' +
+      '<span class="num pc">—</span><button type="button" class="del" aria-label="Remove this load">×</button>';
+    row.querySelector('.ld').value = load == null ? '' : load;
+    row.querySelector('.tt').value = time == null ? '' : time;
+    $('loadRows').appendChild(row);
+    if (focus) row.querySelector('.ld').focus();
+  }
+  $('loadRows').addEventListener('input', update);
+  $('loadRows').addEventListener('click', function(e){
+    var b = e.target.closest('.del');
+    if (!b || b.disabled) return;
+    b.closest('.lrow').remove(); update();
+  });
+  $('addRow').addEventListener('click', function(){
+    // Pre-fill the remaining time share, which is the usual next entry.
+    var rest = 100 - sumTime();
+    addRow('', rest > 0.0001 ? +rest.toFixed(4) : '', true); update();
+  });
+
+  function parse(el){
+    var s = el.value.trim();
+    if (s === '') return el.validity && el.validity.badInput ? NaN : null;
+    var x = Number(s); return isFinite(x) ? x : NaN;
+  }
+  function sumTime(){
+    var t = 0;
+    document.querySelectorAll('#loadRows .tt').forEach(function(el){ var x = parse(el); if (typeof x === 'number' && isFinite(x)) t += x; });
+    return t;
+  }
+
+  function state(){
+    var o = {}; ids.forEach(function(id){ o[id] = $(id).value; });
+    o.loads = [].map.call(document.querySelectorAll('#loadRows .lrow'), function(r){
+      return {load:r.querySelector('.ld').value, time:r.querySelector('.tt').value};
+    });
+    return o;
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state())); } catch(e){} }
+  function load(o){
+    ids.forEach(function(id){ $(id).value = o[id] == null ? '' : o[id]; });
+    $('loadRows').innerHTML = '';
+    var L = (o.loads && o.loads.length) ? o.loads : [{load:'', time:'100'}];
+    L.forEach(function(r){ addRow(r.load, r.time); });
+  }
+
+  var last = null;
+  function update(){
+    var v = {}, errs = [];
+    ids.forEach(function(id){
+      var el = $(id), x = parse(el), bad = x !== null && !(x > 0);
+      el.classList.toggle('bad', bad); el.setAttribute('aria-invalid', bad);
+      if (bad) errs.push(el.closest('.field').querySelector('label').textContent);
+      v[id] = (x === null || bad) ? null : x;
+    });
+
+    var rows = document.querySelectorAll('#loadRows .lrow'), loads = [], rowBad = false;
+    rows.forEach(function(r){
+      var le = r.querySelector('.ld'), te = r.querySelector('.tt');
+      var l = parse(le), t = parse(te);
+      var lb = l !== null && !(l >= 0), tb = t !== null && !(t >= 0 && t <= 100);
+      if (!lb && l !== null && v.swl && l > v.swl * (1 + 1e-12)) lb = true;
+      le.classList.toggle('bad', lb); te.classList.toggle('bad', tb);
+      le.setAttribute('aria-invalid', lb); te.setAttribute('aria-invalid', tb);
+      rowBad = rowBad || lb || tb;
+      r.querySelector('.pc').textContent = (l !== null && !lb && v.swl) ? Math.round(l / v.swl * 100) + ' %' : '—';
+      r.querySelector('.del').disabled = rows.length < 2;
+      loads.push({load: lb ? NaN : l, time: tb ? NaN : t});
+    });
+    if (rowBad) errs.push('load rows (load 0 to SWL, time 0–100 %)');
+    $('inErr').textContent = errs.length ? 'Check: ' + errs.join(', ') : '';
+    v.loads = loads.filter(function(r){ return r.load !== null || r.time !== null; });
+
+    var tot = sumTime();
+    $('tTotal').textContent = FEM.fmt(tot, tot % 1 ? 1 : 0) + ' %';
+    $('tTotal').classList.toggle('bad', Math.abs(tot - 100) > 0.05);
+
+    var r = FEM.calculate(v), f = FEM.fmt;
+    if (errs.length && r.status !== 'error'){
+      r.status = 'error'; r.message = 'Check the inputs marked in red';
+      r.duty = null; r.dutyIndex = null; r.warnings = [];
+    }
+    last = {v:v, r:r};
+
+    $('tm').textContent = r.tm === null ? '—' : f(r.tm, 3);
+    $('k').textContent = r.k === null ? '—' : f(r.k, 3);
+    $('tmF').innerHTML = r.tm === null ? 't<sub>m</sub> = 2·H·N·T / (60·v)'
+      : 't<sub>m</sub> = 2×'+v.H+'×'+v.N+'×'+v.T+' / (60×'+v.v+')';
+    $('kF').textContent = r.k === null ? 'K = ∛(Σ β³·t), β = load / SWL'
+      : 'K = ∛(Σ β³·t) = ∛' + f(Math.pow(r.k, 3), 4) + ' · rounded ' + r.kRounded.toFixed(2);
+
+    var box = $('dutyBox'), d = $('duty'), spec = $('spec');
+    var sc = r.spectrumIndex !== null ? css(COLORS[r.spectrumIndex]) : '';
+    box.style.setProperty('--sc', sc || css('--line'));
+    $('scale').style.setProperty('--sc', r.status === 'beyond' ? css('--c4') : sc);
+    box.style.borderColor = r.status === 'beyond' ? css('--c4') : (r.duty ? sc : '');
+    d.className = 'big'; spec.className = 'spec';
+    box.classList.toggle('hasmsg', !r.duty && r.status !== 'beyond');
+    if (r.duty){
+      d.textContent = r.duty;
+      d.style.color = sc;
+      $('iso').textContent = 'ISO 4301 equivalent: ' + r.iso;
+    } else {
+      d.style.color = r.status === 'beyond' ? css('--c4') : '';
+      d.innerHTML = r.status === 'beyond' ? '&gt;5m' : '<span class="msg'+(r.status==='error'?' error':'')+'">'+r.message+'</span>';
+      $('iso').textContent = r.status === 'beyond' ? 'Beyond FEM 9.511' : '';
+    }
+    spec.textContent = r.spectrum || '—';
+    if (r.spectrumIndex !== null) spec.classList.add('s'+r.spectrumIndex);
+
+    [].forEach.call($('scale').children, function(el, i){ el.classList.toggle('on', r.dutyIndex === i || (r.status === 'beyond' && i === 5)); });
+
+    var warns = r.warnings.slice();
+    if (r.tm !== null && v.T && r.tm > v.T + 1e-9)
+      warns.push('Check the inputs: hoisting time (' + f(r.tm, 2) + ' h/day) is longer than the working time (' + v.T + ' h/day). Each cycle (2 × ' + v.H + ' m at ' + v.v + ' m/min) cannot fit ' + v.N + ' times in an hour.');
+    $('warn').classList.toggle('hidden', !warns.length);
+    $('warn').textContent = warns.join('\n\n');
+
+    document.querySelectorAll('#ref .hit').forEach(function(el){ el.classList.remove('hit'); });
+    if (r.spectrumIndex !== null){
+      document.querySelector('#ref td.k[data-s="'+r.spectrumIndex+'"]').classList.add('hit');
+      if (r.duty){
+        document.querySelector('#ref td[data-s="'+r.spectrumIndex+'"][data-c="'+r.dutyIndex+'"]').classList.add('hit');
+        document.querySelector('#ref th[data-c="'+r.dutyIndex+'"]').classList.add('hit');
+      }
+    }
+    drawChart(v);
+    save();
+  }
+
+  // Step chart of the entered spectrum, heaviest load first (like the reference chart).
+  function drawChart(v){
+    var svg = $('spectrumChart'), W = 360, Hh = 150, L = 34, R = 8, Tp = 8, B = 22, pw = W-L-R, ph = Hh-Tp-B;
+    var rows = (v.loads || []).filter(function(r){ return isFinite(r.load) && isFinite(r.time) && r.load !== null && r.time > 0; })
+      .map(function(r){ return {b: v.swl ? Math.min(r.load / v.swl, 1) : 0, t: r.time}; })
+      .sort(function(a,b){ return b.b - a.b; });
+    var tot = rows.reduce(function(s,r){ return s + r.t; }, 0);
+    var col = last && last.r.spectrumIndex !== null ? css(COLORS[last.r.spectrumIndex]) : css('--muted');
+    var g = '';
+    [0, .5, 1].forEach(function(y){
+      var yy = Tp + ph - y*ph;
+      g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="'+css('--line')+'"/>' +
+           '<text x="'+(L-4)+'" y="'+(yy+4)+'" text-anchor="end">'+(y*100)+'%</text>';
+    });
+    [0, 50, 100].forEach(function(x){
+      g += '<text x="'+(L + x/100*pw)+'" y="'+(Hh-6)+'" text-anchor="'+(x===0?'start':x===100?'end':'middle')+'">'+x+'%</text>';
+    });
+    if (v.swl && rows.length && tot > 0){
+      var x = 0, scale = Math.max(tot, 100);
+      rows.forEach(function(r){
+        var w = r.t/scale*pw, h = r.b*ph;
+        if (w > 0) g += '<rect x="'+(L+x)+'" y="'+(Tp+ph-h)+'" width="'+Math.max(w-0.5,0.5)+'" height="'+Math.max(h,0)+'" fill="'+col+'" opacity=".85" rx="1.5"/>';
+        x += w;
+      });
+      if (last && last.r.k !== null){
+        var ky = Tp + ph - Math.min(last.r.k,1)*ph;
+        g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+ky+'" y2="'+ky+'" stroke="'+css('--ink')+'" stroke-dasharray="4 3"/>' +
+             '<text x="'+(W-R-2)+'" y="'+(ky-4)+'" text-anchor="end" style="fill:'+css('--ink')+';font-weight:700">K = '+FEM.fmt(last.r.k,2)+'</text>';
+      }
+    } else {
+      g += '<text x="'+(L+pw/2)+'" y="'+(Tp+ph/2)+'" text-anchor="middle">Enter SWL and loads</text>';
+    }
+    svg.innerHTML = g;
+  }
+
+  // Copy a plain-text summary for reports and emails.
+  function toast(msg, action){
+    $('toastMsg').textContent = msg;
+    $('toastBtn').classList.toggle('hidden', !action);
+    $('toastBtn').onclick = action || null;
+    $('toast').classList.remove('hidden');
+    clearTimeout(toast.t);
+    if (!action) toast.t = setTimeout(function(){ $('toast').classList.add('hidden'); }, 2500);
+  }
+  $('copy').addEventListener('click', function(){
+    if (!last) return;
+    var v = last.v, r = last.r, f = FEM.fmt;
+    var lines = ['FEM duty calculation (FEM 9.511)',
+      'Mean lifting height: ' + (v.H ?? '—') + ' m', 'Load cycles per hour: ' + (v.N ?? '—'),
+      'Working time per day: ' + (v.T ?? '—') + ' h', 'Lifting speed: ' + (v.v ?? '—') + ' m/min', 'Crane SWL: ' + (v.swl ?? '—') + ' t',
+      'Load spectrum: ' + v.loads.map(function(x){ return x.load + ' t for ' + x.time + ' %'; }).join('; '),
+      'tm = ' + f(r.tm, 3) + ' h/day', 'K = ' + f(r.k, 3) + ' (' + (r.spectrum || '—') + ')',
+      'Suitable FEM duty: ' + (r.duty ? r.duty + ' (ISO ' + r.iso + ')' : r.message)];
+    var text = lines.join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+      .then(function(){ toast('Result copied'); }, function(){ toast('Copy is not available here'); });
+  });
+
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
+  load(saved || EXAMPLE);
+
+  ids.forEach(function(id){ $(id).addEventListener('input', update); });
+  $('example').addEventListener('click', function(){ load(EXAMPLE); update(); });
+  $('clear').addEventListener('click', function(){ load({}); update(); $('H').focus(); });
+  $('print').addEventListener('click', function(){ window.print(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
+  update();
+
+  function net(){
+    var on = navigator.onLine;
+    $('net').textContent = on ? 'Online' : 'Offline · fully working';
+    $('net').classList.toggle('off', !on);
+  }
+  addEventListener('online', net); addEventListener('offline', net); net();
+
+  // Offline cache (https or localhost only). Offer a reload when a new version has been downloaded.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if (hadController) toast('A new version is ready.', function(){ location.reload(); });
+      hadController = true;
+    });
+  }
+
+  var deferred = null;
+  addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; $('installBtn').classList.remove('hidden'); });
+  $('installBtn').addEventListener('click', function(){
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.finally(function(){ deferred = null; $('installBtn').classList.add('hidden'); });
+  });
+  addEventListener('appinstalled', function(){ $('installBtn').classList.add('hidden'); });
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!standalone && /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent || '') && 'ontouchend' in document){
+    $('installHint').textContent = 'To install on iPhone/iPad: tap Share, then “Add to Home Screen”.';
+  }
+})();
+</script>
+</body>
+</html>
