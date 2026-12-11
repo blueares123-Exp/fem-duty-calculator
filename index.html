@@ -31,6 +31,7 @@
       --c0:#5cc879; --c1:#78a6ff; --c2:#ffa24c; --c3:#ff7070; --c4:#b48cff;
       --err:#ff8a80; --warnbg:#33260f; --warnline:#8a6020; --shadow:none;
     }
+    .scale div.on{color:#0b1119 !important}
   }
   *{box-sizing:border-box}
   html,body{margin:0}
@@ -249,8 +250,8 @@
     </div>
     <div id="warn" class="warn hidden"></div>
     <div class="chartbox">
-      <div class="lbl">Your load spectrum (% of SWL vs % of operating time)</div>
-      <svg id="spectrumChart" viewBox="0 0 360 150" role="img" aria-label="Load spectrum chart"></svg>
+      <div class="lbl">Your load spectrum</div>
+      <svg id="spectrumChart" viewBox="0 0 360 200" role="img" aria-label="Load spectrum chart: load as % of SWL against % of operating time"></svg>
     </div>
   </section>
 
@@ -441,26 +442,45 @@
 
   // Step chart of the entered spectrum, heaviest load first (like the reference chart).
   function drawChart(v){
-    var svg = $('spectrumChart'), W = 360, Hh = 150, L = 34, R = 8, Tp = 8, B = 22, pw = W-L-R, ph = Hh-Tp-B;
+    // Draw at the chart's real on-screen width, so text keeps its size on phones.
+    var svg = $('spectrumChart'), cw = Math.round(svg.getBoundingClientRect().width) || 360;
+    var W = Math.max(280, Math.min(cw, 640)), Hh = 210, L = 62, R = 10, Tp = 12, B = 42, pw = W-L-R, ph = Hh-Tp-B;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh);
+    var dec = function(x, d){ return Number(x.toFixed(d == null ? 2 : d)).toLocaleString(undefined, {maximumFractionDigits: 2}); };
+    var labels = '';
     var rows = (v.loads || []).filter(function(r){ return isFinite(r.load) && isFinite(r.time) && r.load !== null && r.time > 0; })
-      .map(function(r){ return {b: v.swl ? Math.min(r.load / v.swl, 1) : 0, t: r.time}; })
+      .map(function(r){ return {load: r.load, b: v.swl ? Math.min(r.load / v.swl, 1) : 0, t: r.time}; })
       .sort(function(a,b){ return b.b - a.b; });
     var tot = rows.reduce(function(s,r){ return s + r.t; }, 0);
     var col = last && last.r.spectrumIndex !== null ? css(COLORS[last.r.spectrumIndex]) : css('--muted');
-    var g = '';
-    [0, .5, 1].forEach(function(y){
+    var ink = css('--ink'), g = '', onBar = matchMedia('(prefers-color-scheme: dark)').matches ? '#0b1119' : '#fff';
+    // Load axis: % of SWL, with the tonnes it stands for underneath.
+    [0, .25, .5, .75, 1].forEach(function(y){
       var yy = Tp + ph - y*ph;
       g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="'+css('--line')+'"/>' +
-           '<text x="'+(L-4)+'" y="'+(yy+4)+'" text-anchor="end">'+(y*100)+'%</text>';
+           '<text x="'+(L-5)+'" y="'+(yy+(v.swl?0:4))+'" text-anchor="end">'+(y*100)+'%</text>';
+      if (v.swl) g += '<text x="'+(L-5)+'" y="'+(yy+11)+'" text-anchor="end" style="font-size:9.5px">'+dec(v.swl*y, 1)+' t</text>';
     });
-    [0, 50, 100].forEach(function(x){
-      g += '<text x="'+(L + x/100*pw)+'" y="'+(Hh-6)+'" text-anchor="'+(x===0?'start':x===100?'end':'middle')+'">'+x+'%</text>';
+    // Operating-time axis.
+    [0, 25, 50, 75, 100].forEach(function(x){
+      g += '<line x1="'+(L + x/100*pw)+'" x2="'+(L + x/100*pw)+'" y1="'+(Tp+ph)+'" y2="'+(Tp+ph+4)+'" stroke="'+css('--muted')+'"/>' +
+           '<text x="'+(L + x/100*pw)+'" y="'+(Tp+ph+15)+'" text-anchor="'+(x===0?'start':x===100?'end':'middle')+'">'+x+'%</text>';
     });
+    g += '<text x="'+(L+pw/2)+'" y="'+(Hh-4)+'" text-anchor="middle" style="font-weight:700;fill:'+ink+'">Operating time (% of total)</text>';
+    g += '<text transform="translate(11 '+(Tp+ph/2)+') rotate(-90)" text-anchor="middle" style="font-weight:700;fill:'+ink+'">Load (% of SWL'+(v.swl ? ' = '+dec(v.swl)+' t' : '')+')</text>';
     if (v.swl && rows.length && tot > 0){
       var x = 0, scale = Math.max(tot, 100);
       rows.forEach(function(r){
         var w = r.t/scale*pw, h = r.b*ph;
-        if (w > 0) g += '<rect x="'+(L+x)+'" y="'+(Tp+ph-h)+'" width="'+Math.max(w-0.5,0.5)+'" height="'+Math.max(h,0)+'" fill="'+col+'" opacity=".85" rx="1.5"/>';
+        if (w > 0){
+          g += '<rect x="'+(L+x)+'" y="'+(Tp+ph-h)+'" width="'+Math.max(w-0.5,0.5)+'" height="'+Math.max(h,0)+'" fill="'+col+'" opacity=".85" rx="1.5"/>';
+          // Label each step with its load and its share of operating time, when there is room.
+          if (w >= 34 && h >= 30)
+            labels += '<text x="'+(L+x+w/2)+'" y="'+(Tp+ph-h+14)+'" text-anchor="middle" style="fill:'+onBar+';font-weight:700">'+dec(r.load)+' t</text>' +
+                 '<text x="'+(L+x+w/2)+'" y="'+(Tp+ph-5)+'" text-anchor="middle" style="fill:'+onBar+';font-size:10px">'+dec(r.t)+'%</text>';
+          else if (w >= 34)
+            labels += '<text x="'+(L+x+w/2)+'" y="'+(Tp+ph-h-4)+'" text-anchor="middle" style="font-size:10px">'+dec(r.load)+' t · '+dec(r.t)+'%</text>';
+        }
         x += w;
       });
       if (last && last.r.k !== null){
@@ -468,6 +488,7 @@
         g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+ky+'" y2="'+ky+'" stroke="'+css('--ink')+'" stroke-dasharray="4 3"/>' +
              '<text x="'+(W-R-2)+'" y="'+(ky-4)+'" text-anchor="end" style="fill:'+css('--ink')+';font-weight:700">K = '+FEM.fmt(last.r.k,2)+'</text>';
       }
+      g += labels; // on top of the K line
     } else {
       g += '<text x="'+(L+pw/2)+'" y="'+(Tp+ph/2)+'" text-anchor="middle">Enter SWL and loads</text>';
     }
@@ -506,6 +527,8 @@
   $('clear').addEventListener('click', function(){ load({}); update(); $('H').focus(); });
   $('print').addEventListener('click', function(){ window.print(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
+  var rz = 0;
+  addEventListener('resize', function(){ cancelAnimationFrame(rz); rz = requestAnimationFrame(function(){ if (last) drawChart(last.v); }); });
   update();
 
   function net(){
