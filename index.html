@@ -153,9 +153,25 @@
   @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
   @media print{
     header{background:#0b2a5b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    header .btn,.actions,#addRow,.del,#installHint,.toast,details{display:none !important}
-    body{background:#fff} .card{break-inside:avoid;box-shadow:none}
-    main{grid-template-columns:1fr 1fr}
+    header .btn,#net,.actions,#addRow,.del,#installHint,.toast,details{display:none !important}
+    @page{size:A4 portrait;margin:10mm}
+    html{font-size:12px} body{background:#fff;font-size:12px}
+    header{padding:10px 14px 16px} header svg.girder{display:none}
+    main{grid-template-columns:1fr 1fr;padding:10px 0;gap:10px;max-width:none}
+    .wide{grid-column:1 / -1}
+    .card{break-inside:avoid;box-shadow:none;padding:12px}
+    .field{grid-template-columns:minmax(0,1fr) 80px 70px;padding:3px 0}
+    input[type=number]{min-height:30px;padding:4px 8px}
+    .lrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 50px}
+    .hint{display:none}
+    .duty .big{font-size:2.6rem}
+    .scale div{padding:3px 0}
+    .tablewrap{overflow:visible}
+    table{min-width:0;width:100%;table-layout:fixed}
+    th,td{padding:5px 4px;font-size:11px}
+    th:first-child,td.name{width:24%;white-space:normal}
+    td.name,thead th:first-child{position:static;box-shadow:none}
+    footer{padding:0;font-size:10px}
   }
 </style>
 </head>

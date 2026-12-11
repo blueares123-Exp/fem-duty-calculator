@@ -1,6 +1,6 @@
 /* Offline cache for the FEM Duty Calculator.
  * Bump VERSION whenever any file changes, so installed copies pick up the update. */
-var VERSION = 'fem-duty-v4';
+var VERSION = 'fem-duty-v5';
 var FILES = [
   './',
   './index.html',
